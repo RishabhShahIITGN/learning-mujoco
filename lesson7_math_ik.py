@@ -31,8 +31,7 @@ with mujoco.viewer.launch_passive(model, data) as viewer:
         time_now = time.time() - start_time
         
         # 1. Move the Red Ball (Our Target)
-        if int(time_now * 10) % 50 == 0: # Triggers every 5 seconds
-            target_pos = np.array([0.5, np.random.uniform(-0.4, 0.4), 0.1])
+        target_pos = np.array([0.5, 0.5 * math.cos(time_now), 0.1])
         data.mocap_pos[target_id] = target_pos
         
         # ========================================================
