@@ -61,4 +61,5 @@ with mujoco.viewer.launch_passive(model, data) as viewer:
 
         mujoco.mj_step(model, data)
         viewer.sync()
+        print(error)
         time.sleep(0.005)
