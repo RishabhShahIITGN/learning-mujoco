@@ -24,6 +24,7 @@ This repository documents my progression in robotic simulation using **MuJoCo** 
 | :--- | :--- |
 | `lesson6_ur5.py` | Loads the UR5e industrial robot from an external XML file to programmatically explore its joints and attachment sites. Applies basic mathematical signals to tinker with specific joints and understand its motion. |
 | `lesson7_ik.py` | **Inverse Kinematics (IK)**: Demonstrates a clever approach to Inverse Kinematics using MuJoCo's <weld> equality constraint. By tying the robot's end-effector (white ball) to a mocap target (red ball), the Python script simply updates Cartesian (XYZ) coordinates while the MuJoCo physics engine automatically calculates the complex joint angles required to track the target. |
+| `lesson7_math_ik.py` | **Inverse Kinematics (IK)**: This script disables MuJoCo's simulation-shortcut welds and manually computes joint angles in real-time using Jacobian matrices and pseudo-inverses ($\dot{q} = J^+ \cdot \dot{x}$), achieving millimeter tracking accuracy through closed-loop feedback at $200\text{ Hz}$. |
 
 ### Reinforcement Learning (AI)
 | File | Description |
