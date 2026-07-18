@@ -19,6 +19,8 @@ if not os.path.exists(xml_path):
 model = mujoco.MjModel.from_xml_path(xml_path)
 data = mujoco.MjData(model)
 
+mujoco.mj_resetDataKeyframe(model, data, 0)
+
 # Get the ID of the mocap body
 target_id = model.body("target").mocapid[0]
 
