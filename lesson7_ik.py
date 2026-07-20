@@ -9,7 +9,7 @@ current_dir = os.path.dirname(os.path.abspath(__file__))
 
 # 2. UPDATE THE PATH: Point to the new location inside the menagerie folder
 # Note: We go into mujoco_menagerie -> universal_robots_ur5e -> lesson7_ik.xml
-xml_path = os.path.join(current_dir, "mujoco_menagerie/universal_robots_ur5e/lesson7_ik.xml")
+xml_path = os.path.join(current_dir, "universal_robots_ur5e/lesson7_ik.xml")
 
 # Check if file exists
 if not os.path.exists(xml_path):

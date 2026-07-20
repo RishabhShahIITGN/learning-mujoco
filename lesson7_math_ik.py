@@ -6,7 +6,7 @@ import math
 import os
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
-xml_path = os.path.join(current_dir, "mujoco_menagerie/universal_robots_ur5e/lesson7_ik.xml")
+xml_path = os.path.join(current_dir, "universal_robots_ur5e/lesson7_ik.xml")
 
 model = mujoco.MjModel.from_xml_path(xml_path)
 data = mujoco.MjData(model)
