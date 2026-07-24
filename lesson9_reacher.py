@@ -1,17 +1,14 @@
 import gymnasium as gym
 from stable_baselines3 import PPO
-import os
 
-# 1. CREATE THE ENVIRONMENT
-# "Reacher-v4" is a 2-joint robot arm trying to touch a random target.
-env = gym.make("Reacher-v4", render_mode="human")
+# 1. CREATE ENVIRONMENT HEADLESS (Super Fast!)
+env = gym.make("Reacher-v4")
 
 # 2. DEFINE THE BRAIN
-# We use the same PPO brain as before. It's very versatile.
 model = PPO("MlpPolicy", env, verbose=1)
 
 print("---------------------------------------")
-print("STARTING TRAINING... (Arm will flail wildly)")
+print("STARTING FAST HEADLESS TRAINING...")
 print("---------------------------------------")
 
 # 3. TRAIN
@@ -26,6 +23,10 @@ print("---------------------------------------")
 
 # Save the brain
 model.save("my_reacher_robot")
+
+# THE TRICK: Switch to "Human" mode for testing!
+env.close() # Close the invisible background environment
+env = gym.make("Reacher-v5", render_mode="human") # Reopen it with the screen!
 
 # 4. TEST
 obs, info = env.reset()
