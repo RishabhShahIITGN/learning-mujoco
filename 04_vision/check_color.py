@@ -1,4 +1,9 @@
+import sys
+from pathlib import Path
 import mujoco
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "03_rl"))
 from ur5_env import UR5ReachEnv
 
 env = UR5ReachEnv()

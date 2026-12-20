@@ -1,22 +1,19 @@
 import mujoco
 import mujoco.viewer
 import time
-import os
-import math  
+import math
+from pathlib import Path
 
-# 1. Get the directory where THIS python file is located
-current_dir = os.path.dirname(os.path.abspath(__file__))
-
-# 2. Join that directory with the path to the robot
-xml_path = os.path.join(current_dir, "mujoco_menagerie/universal_robots_ur5e/scene.xml")
+REPO_ROOT = Path(__file__).resolve().parent.parent
+xml_path = REPO_ROOT / "assets" / "universal_robots_ur5e" / "scene.xml"
 
 # Check if file exists
-if not os.path.exists(xml_path):
+if not xml_path.exists():
     print(f"Error: Could not find the robot file at: {xml_path}")
     exit()
 
 # Load the Model
-model = mujoco.MjModel.from_xml_path(xml_path)
+model = mujoco.MjModel.from_xml_path(str(xml_path))
 data = mujoco.MjData(model)
 
 with mujoco.viewer.launch_passive(model, data) as viewer:

@@ -3,12 +3,12 @@ import mujoco.viewer
 import numpy as np
 import time
 import math
-import os
+from pathlib import Path
 
-current_dir = os.path.dirname(os.path.abspath(__file__))
-xml_path = os.path.join(current_dir, "universal_robots_ur5e/lesson7_ik.xml")
+REPO_ROOT = Path(__file__).resolve().parent.parent
+xml_path = REPO_ROOT / "assets" / "universal_robots_ur5e" / "lesson7_ik.xml"
 
-model = mujoco.MjModel.from_xml_path(xml_path)
+model = mujoco.MjModel.from_xml_path(str(xml_path))
 data = mujoco.MjData(model)
 
 # 1. TURN OFF THE WELD MAGIC!

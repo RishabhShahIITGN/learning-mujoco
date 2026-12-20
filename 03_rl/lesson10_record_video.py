@@ -1,3 +1,4 @@
+from pathlib import Path
 import gymnasium as gym
 from stable_baselines3 import PPO
 import imageio
@@ -5,15 +6,20 @@ import numpy as np
 import mujoco
 from ur5_env import UR5ReachEnv
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
+model_path = REPO_ROOT / "models" / "ur5_reach_model"
+media_dir = REPO_ROOT / "media"
+media_dir.mkdir(exist_ok=True)
+
 # 1. Load the Environment (No window needed)
 env = UR5ReachEnv(render_mode="rgb_array")
 
 # 2. Load your trained brain
 try:
-    model = PPO.load("ur5_reach_model", env=env)
+    model = PPO.load(str(model_path), env=env)
     print("Model loaded successfully!")
-except:
-    print("Error: Could not find 'ur5_reach_model.zip'.")
+except Exception:
+    print(f"Error: Could not find '{model_path}.zip'.")
     exit()
 
 # 3. Setup the Camera Renderer
@@ -45,8 +51,8 @@ for i in range(300):
         obs, _ = env.reset()
 
 # 4. Save to MP4
-video_path = "ur5_victory.mp4"
-imageio.mimsave(video_path, frames, fps=30)
+video_path = media_dir / "ur5_victory.mp4"
+imageio.mimsave(str(video_path), frames, fps=30)
 
 print(f"------------------------------------------------")
 print(f"DONE! Video saved as '{video_path}'")

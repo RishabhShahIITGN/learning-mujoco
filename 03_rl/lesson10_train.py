@@ -1,6 +1,11 @@
+from pathlib import Path
 from ur5_env import UR5ReachEnv
 from stable_baselines3 import PPO
-import os
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+MODELS_DIR = REPO_ROOT / "models"
+MODELS_DIR.mkdir(exist_ok=True)
+model_path = MODELS_DIR / "ur5_reach_model"
 
 # 1. Instantiate Environment
 env = UR5ReachEnv(render_mode="human")
@@ -21,6 +26,6 @@ print("TRAINING DONE! SAVING MODEL...")
 print("------------------------------------------------")
 
 # 4. SAVE THE MODEL (Crucial Step!)
-model.save("ur5_reach_model")
+model.save(str(model_path))
 
-print("Model saved as 'ur5_reach_model.zip'. Now you can run the test script.")
+print(f"Model saved as '{model_path}.zip'. Now you can run the test script.")

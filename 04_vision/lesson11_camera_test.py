@@ -1,6 +1,13 @@
+import sys
+from pathlib import Path
 import mujoco
 import numpy as np
 import imageio
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+MEDIA_DIR = REPO_ROOT / "media"
+MEDIA_DIR.mkdir(exist_ok=True)
+sys.path.insert(0, str(REPO_ROOT / "03_rl"))
 from ur5_env import UR5ReachEnv
 
 # 1. Start the Simulation
@@ -29,6 +36,7 @@ renderer.update_scene(env.data, camera="eye_in_hand")
 pixels = renderer.render()
 
 # 5. Save it
-imageio.imwrite("robot_view.png", pixels)
+output_path = MEDIA_DIR / "robot_view.png"
+imageio.imwrite(str(output_path), pixels)
 
-print("Success! Check 'robot_view.png' to see what the robot sees.")
+print(f"Success! Check '{output_path}' to see what the robot sees.")

@@ -1,5 +1,10 @@
+from pathlib import Path
 import gymnasium as gym
 from stable_baselines3 import PPO
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+MODELS_DIR = REPO_ROOT / "models"
+MODELS_DIR.mkdir(exist_ok=True)
 
 # 1. CREATE ENVIRONMENT HEADLESS (Super Fast!)
 env = gym.make("Reacher-v4")
@@ -22,7 +27,7 @@ print("TRAINING FINISHED! Saving model...")
 print("---------------------------------------")
 
 # Save the brain
-model.save("my_reacher_robot")
+model.save(str(MODELS_DIR / "my_reacher_robot"))
 
 # THE TRICK: Switch to "Human" mode for testing!
 env.close() # Close the invisible background environment

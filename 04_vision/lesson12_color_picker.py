@@ -1,10 +1,14 @@
+from pathlib import Path
 import cv2
 import numpy as np
 import imageio.v2 as imageio
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
+image_path = REPO_ROOT / "media" / "robot_view_debug.png"
+
 # 1. Load the debug image
 # (Make sure this is the one where the ball is in the center!)
-image = imageio.imread("robot_view_debug.png")
+image = imageio.imread(str(image_path))
 
 # 2. Get image dimensions
 height, width, channels = image.shape

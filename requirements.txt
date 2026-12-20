@@ -1,0 +1,7 @@
+mujoco
+numpy
+gymnasium
+stable-baselines3
+imageio
+imageio-ffmpeg
+opencv-python

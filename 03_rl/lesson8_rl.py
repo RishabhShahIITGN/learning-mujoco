@@ -1,6 +1,10 @@
+from pathlib import Path
 import gymnasium as gym
 from stable_baselines3 import PPO
-import os
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+MODELS_DIR = REPO_ROOT / "models"
+MODELS_DIR.mkdir(exist_ok=True)
 
 # 1. CREATE THE ENVIRONMENT
 # We use the standard MuJoCo Inverted Pendulum task.
@@ -33,8 +37,8 @@ obs, info = env.reset()
 # ... training finishes ...
 
 # 5. SAVE THE TRAINED MODEL
-# This creates a file named "my_balanced_stick.zip" in your folder
-model.save("my_balanced_stick")
+# This creates a file named "my_balanced_stick.zip" in the models/ folder
+model.save(str(MODELS_DIR / "my_balanced_stick"))
 print("Model saved successfully!")
 
 # ... testing loop ...

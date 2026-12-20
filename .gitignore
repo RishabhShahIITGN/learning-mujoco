@@ -1,2 +1,18 @@
+# External assets & environments
 mujoco_menagerie/
+.venv/
+venv/
+
+# Python cache
 __pycache__/
+*.py[cod]
+
+# MuJoCo / temporary script outputs
+MJDATA.TXT
+media/robot_view.png
+media/robot_view_smart.png
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

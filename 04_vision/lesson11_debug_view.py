@@ -1,6 +1,13 @@
+import sys
+from pathlib import Path
 import mujoco
 import numpy as np
 import imageio
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+MEDIA_DIR = REPO_ROOT / "media"
+MEDIA_DIR.mkdir(exist_ok=True)
+sys.path.insert(0, str(REPO_ROOT / "03_rl"))
 from ur5_env import UR5ReachEnv
 
 # 1. Start Environment
@@ -28,5 +35,6 @@ renderer = mujoco.Renderer(env.model, height=480, width=640)
 renderer.update_scene(env.data, camera="eye_in_hand")
 pixels = renderer.render()
 
-imageio.imwrite("robot_view_debug.png", pixels)
-print("Saved 'robot_view_debug.png'. You MUST see the green ball now!")
+output_path = MEDIA_DIR / "robot_view_debug.png"
+imageio.imwrite(str(output_path), pixels)
+print(f"Saved '{output_path}'. You MUST see the green ball now!")

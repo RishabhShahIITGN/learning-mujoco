@@ -2,25 +2,26 @@ import gymnasium as gym
 import numpy as np
 import mujoco
 import mujoco.viewer
-import os
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
 
 class UR5ReachEnv(gym.Env):
     def __init__(self, render_mode=None):
         super().__init__()
-        
-        
+
         # 1. SETUP PATHS
-        current_dir = os.path.dirname(os.path.abspath(__file__))
-        xml_path = os.path.join(current_dir, "mujoco_menagerie/universal_robots_ur5e/lesson10_ur5_rl.xml")
-        
+        xml_path = REPO_ROOT / "assets" / "universal_robots_ur5e" / "lesson10_ur5_rl.xml"
+
         # 2. LOAD MUJOCO
-        self.model = mujoco.MjModel.from_xml_path(xml_path)
+        self.model = mujoco.MjModel.from_xml_path(str(xml_path))
         self.data = mujoco.MjData(self.model)
-        
+
         # 3. DEFINE ACTION & OBSERVATION SPACES
         self.action_space = gym.spaces.Box(low=-1.0, high=1.0, shape=(6,), dtype=np.float32)
-        
-        # Obs: 6 qpos + 6 qvel + 3 target_pos = 15
+
+        # Obs: 6 qpos + 6 qvel + 3 relative vector (target_pos - hand_pos) = 15
         self.observation_space = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(15,), dtype=np.float32)
         
         # Renderer setup

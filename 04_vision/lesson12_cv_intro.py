@@ -1,10 +1,16 @@
+from pathlib import Path
 import cv2  # OpenCV library
 import numpy as np
-import imageio.v2 as imageio # Use v2 to avoid warnings
+import imageio.v2 as imageio  # Use v2 to avoid warnings
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+MEDIA_DIR = REPO_ROOT / "media"
+input_path = MEDIA_DIR / "robot_view_debug.png"
+output_path = MEDIA_DIR / "robot_vision_result.png"
 
 # 1. Load the "Debug" image you just took
 # (Make sure you ran the debug script so this file exists!)
-image = imageio.imread("robot_view_debug.png")
+image = imageio.imread(str(input_path))
 
 # 2. Convert to HSV Color Space
 # Robots prefer HSV (Hue, Saturation, Value) over RGB because it separates "Color" from "Brightness"
@@ -32,5 +38,5 @@ else:
     print("No green target found!")
 
 # 6. Save the result
-imageio.imwrite("robot_vision_result.png", image)
-print("Saved 'robot_vision_result.png'. Check it out!")
+imageio.imwrite(str(output_path), image)
+print(f"Saved '{output_path}'. Check it out!")
