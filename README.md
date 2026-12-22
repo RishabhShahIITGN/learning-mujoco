@@ -82,6 +82,7 @@ A pre-recorded UR5e reaching rollout is included at [`media/ur5_victory.mp4`](me
 | `lesson6_ur5.py` | Loads the UR5e MJCF model, prints actuator names, and waves joints. |
 | `lesson7_ik.py` | IK via MuJoCo `<weld>` equality constraint tracking a mocap target. |
 | `lesson7_math_ik.py` | Closed-loop Jacobian pseudo-inverse IK ($\dot{q} = J^+ \dot{x}$) with `<weld>` disabled. |
+| `lesson7_dls_ik.py` | Damped Least Squares (Levenberg-Marquardt) IK for singularity-safe tracking. |
 
 ### `03_rl/` — Reinforcement Learning (PPO)
 | File | Description |
