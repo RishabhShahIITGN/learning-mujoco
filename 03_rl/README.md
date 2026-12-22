@@ -5,8 +5,9 @@ Technical walkthrough of the Reinforcement Learning progression using **Gymnasiu
 ```bash
 python 03_rl/lesson8_rl.py              # Train & evaluate InvertedPendulum-v5
 python 03_rl/lesson9_reacher.py         # Train headless Reacher-v4, evaluate visually
-python 03_rl/lesson10_test.py           # Evaluate models/ur5_reach_model.zip
-python 03_rl/lesson10_train.py          # Retrain UR5e reaching policy (100k steps)
+python 03_rl/lesson10_test.py           # Evaluate models/ur5_reach_model.zip visually
+python 03_rl/lesson10_eval.py           # Quantitative 100-episode evaluation
+python 03_rl/lesson10_train.py          # Retrain UR5e PPO policy headless (300k steps)
 python 03_rl/lesson10_record_video.py   # Record 300-frame rollout to media/ur5_victory.mp4
 ```
 
@@ -84,49 +85,46 @@ All three saved checkpoints use Stable-Baselines3's **`MlpPolicy`** (an **Actor-
 ## Lesson 10: Custom 6-DOF UR5e Reaching (`ur5_env.py`)
 
 <p align="center">
-  <img src="../media/lesson10_ur5_rl.gif" alt="Trained PPO agent controlling 6-DOF UR5e toward green target sphere" width="420" />
+  <img src="../media/lesson10_ur5_rl.gif" alt="Trained PPO agent controlling 6-DOF UR5e to hit 4 consecutive green targets" width="420" />
   <br />
-  <em>Deterministic rollout of <code>models/ur5_reach_model.zip</code> in the custom <code>UR5ReachEnv</code> environment (<code>lesson10_ur5_rl.xml</code>). The policy outputs incremental joint position commands at 50 Hz to steer the wrist toward the green mocap target.</em>
+  <em>Four consecutive deterministic episodes of the upgraded PPO policy (<code>models/ur5_reach_model.zip</code>) in <code>UR5ReachEnv</code>. The policy reaches all <strong>4 / 4</strong> randomly placed 5 cm green targets directly, achieving <strong>100.0% (100 / 100)</strong> success rate over evaluation.</em>
 </p>
 
 ### Environment Specification (`ur5_env.py`)
-Wraps `assets/universal_robots_ur5e/lesson10_ur5_rl.xml` in a custom `gymnasium.Env`. The target is a solid green collision-free mocap sphere (`size="0.15"`, `rgba="0 1 0 1"`).
+Wraps `assets/universal_robots_ur5e/lesson10_ur5_rl.xml` in a Gymnasium-compliant `gym.Env` (validated with `stable_baselines3.common.env_checker.check_env`). The visual target sphere radius is **`0.05 m`** (`rgba="0 1 0 1"`), matching the exact hit threshold.
 
 | Property | Value | Notes |
 | :--- | :--- | :--- |
-| **Action space** | `Box(-1.0, 1.0, shape=(6,))` | Incremental joint targets: `ctrl = clip(ctrl + action * 0.1, -3.14, 3.14)` |
+| **Action space** | `Box(-1.0, 1.0, shape=(6,))` | Incremental joint targets clamped to UR5e actuator limits (`actuator_ctrlrange`) |
 | **Observation space** | `Box(-inf, inf, shape=(15,))` | `[qpos (6), qvel (6), dist_vec (3)]`, where `dist_vec = target_pos - hand_pos` |
 | **Control frequency** | `50 Hz` | `10` MuJoCo sub-steps per RL step (`10 × 0.002 s = 0.02 s`) |
-| **Target sampling box** | `x ∈ [0.3, 0.7]`, `y ∈ [-0.3, 0.3]`, `z ∈ [0.2, 0.6]` | Uniformly sampled in meters per episode |
-| **Reset pose** | `[-1.57, -1.57, 1.57, -1.57, -1.57, 0]` | Fixed initial joint angles (`qvel = 0`) |
-| **Reward** | `-distance` (+`100.0` bonus if `distance < 0.05 m`) | Dense distance shaping + sparse goal bonus |
-| **Episode end** | `distance < 0.05 m` (`terminated`) or `500` steps (`truncated`) | Maximum episode duration: `10.0 s` sim time |
-| **Training timesteps** | `100,352` (`49 × 2048`, rounded up from `100,000`) | Saved to `models/ur5_reach_model.zip` |
+| **Target sampling box** | `x ∈ [0.3, 0.7]`, `y ∈ [-0.3, 0.3]`, `z ∈ [0.2, 0.6]` | Sampled via `self.np_random` for reproducible seeding |
+| **Reset pose** | `[-1.57, -1.57, 1.57, -1.57, -1.57, 0]` | Resets `qpos`, `qvel = 0`, and **`ctrl = reset_pose`** |
+| **Reward** | `-distance - 0.01 * ||action||²` (+`10.0` on hit) | Dense distance shaping + smoothness penalty + goal bonus |
+| **Episode end** | `distance < 0.05 m` (`terminated`) or `300` steps (`truncated`) | Maximum episode duration: `6.0 s` sim time |
+| **Training timesteps** | `300,000` (headless, `EvalCallback` every `20k` steps) | Best checkpoint saved to `models/ur5_reach_model.zip` |
 
 ### Why Relative Coordinates (`dist_vec`) Matter
 Replacing absolute `target_pos` with the relative vector **`dist_vec = target_pos - hand_pos`** gives the policy direct directional error feedback at every step, rather than forcing the network to implicitly infer forward kinematics from joint angles alone.
 
 ### Scripts
-- **`lesson10_train.py`:** Instantiates `UR5ReachEnv`, trains PPO for `100,000` timesteps, and saves `models/ur5_reach_model.zip`.
+- **`lesson10_train.py`:** Headless PPO training (`300,000` steps, `~1,500–2,000 fps` on CPU) with `Monitor` and `EvalCallback` saving the best evaluated checkpoint to `models/ur5_reach_model.zip`.
+- **`lesson10_eval.py`:** Runs `100` deterministic evaluation episodes (`seed=0`) and reports success rate, distance distribution, mean return, and steps to hit.
 - **`lesson10_test.py`:** Loads `models/ur5_reach_model.zip` and runs an infinite deterministic evaluation loop in the interactive viewer.
-- **`lesson10_record_video.py`:** Records `300` deterministic frames via `mujoco.Renderer` (`640×480`) to [`media/ur5_victory.mp4`](../media/ur5_victory.mp4).
+- **`lesson10_record_video.py`:** Uses `env.render()` (`render_mode="rgb_array"`) to record `300` frames to [`media/ur5_victory.mp4`](../media/ur5_victory.mp4).
 
-### Baseline Evaluation (`models/ur5_reach_model.zip`)
-A 20-episode deterministic evaluation (`seed=0`, `max_steps=500`, hit threshold `< 50 mm`) shows the current checkpoint is still undertrained:
+### Before vs. After Optimization
 
-| Metric | Value |
-| :--- | :---: |
-| **Hit rate (`distance < 50 mm`)** | `1 / 20` (`5%`) |
-| **Mean minimum distance** | `187.4 mm` |
-| **Median minimum distance** | `153.1 mm` |
-| **Steps to hit (successful episode)** | `137` (`2.74 s` sim time) |
-
-### Known Limitations & Next Upgrades
-1. **Unreset `ctrl` on episode reset:** `reset()` sets `data.qpos[:] = reset_pose` and `qvel[:] = 0`, but leaves `data.ctrl[:]` holding the prior episode's final command. Adding `self.data.ctrl[:] = reset_pose` removes the step-1 transient jump.
-2. **Non-deterministic seeding:** `reset()` uses `np.random.uniform(...)` rather than Gymnasium's `self.np_random.uniform(...)`, bypassing the `seed` argument.
-3. **Rendered training overhead:** `lesson10_train.py` passes `render_mode="human"`, slowing training significantly compared to headless (`render_mode=None`) training with longer budgets (e.g., `500k–1M` steps).
-4. **Reward shaping & logging:** Adding a small action penalty (`-0.01 * np.sum(action**2)`) encourages smoother trajectories, and moving hit reporting into `info["is_success"] = True` avoids printing inside `step()`.
-5. **Validation:** Running `stable_baselines3.common.env_checker.check_env(UR5ReachEnv())` verifies full Gymnasium API compliance.
+| Metric | Initial (`100k`, rendered) | Upgraded (`300k`, headless + fixes) |
+| :--- | :---: | :---: |
+| **Target sphere radius** | `0.15 m` (mismatched `0.05 m` threshold) | **`0.05 m`** (matches threshold) |
+| **`ctrl` reset & `self.np_random`** | Missing | **Fixed (`check_env` passed)** |
+| **Success rate (`< 50 mm`)** | `1 / 20` (`5.0%`) | **`100 / 100` (`100.0%`)** |
+| **Mean min distance** | `187.4 mm` | **`41.65 mm`** |
+| **Median min distance** | `153.1 mm` | **`42.26 mm`** |
+| **Max min distance (100 eps)** | — | **`49.86 mm`** |
+| **Mean episode return** | — | **`-7.52`** |
+| **Mean steps to hit** | `137.0` (`2.74 s`) | **`30.7` (`0.61 s` sim time)** |
 
 ---
 
@@ -135,8 +133,8 @@ A 20-episode deterministic evaluation (`seed=0`, `max_steps=500`, hit threshold 
 | Aspect | DLS IK (`lesson7_dls_ik.py`) | PPO RL (`lesson10`) |
 | :--- | :--- | :--- |
 | **Control mechanism** | Explicit Jacobian math ($J^T (JJ^T + \lambda^2 I)^{-1} e$) | Learned neural network policy |
-| **Training required** | None | `100k+` environment steps |
-| **Current reaching accuracy** | `0.74 mm` mean (headless sweep) | `187.4 mm` mean min distance (`5%` hit rate at `100k` steps) |
-| **Primary advantage** | Exact, immediate pose tracking | Generalizes to contacts, vision inputs, and non-analytical rewards |
+| **Training required** | None | `300k` headless steps (`~3 min` on CPU) |
+| **Reaching accuracy** | `0.74 mm` mean (headless sweep) | `41.65 mm` mean min distance (`100%` hit rate `< 50 mm`) |
+| **Primary advantage** | Sub-millimeter, immediate pose tracking | Generalizes to contacts, vision inputs, and non-analytical rewards |
 
 Next, proceed to **`04_vision/`** to attach an `eye_in_hand` camera to the UR5e and detect the green target using OpenCV.

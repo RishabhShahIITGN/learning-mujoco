@@ -9,6 +9,7 @@ __pycache__/
 
 # MuJoCo / temporary script outputs
 MJDATA.TXT
+models/ur5_reach_best/
 media/robot_view.png
 media/robot_view_smart.png
 
