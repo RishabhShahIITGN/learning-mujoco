@@ -1,5 +1,9 @@
 # `03_rl` — Lesson 8: Reinforcement Learning with PPO (`InvertedPendulum-v5`)
 
+<p align="center">
+  <img src="../media/lesson8_rl.gif" alt="Trained PPO agent balancing InvertedPendulum-v5 in MuJoCo" width="420" />
+</p>
+
 Technical walkthrough of [`lesson8_rl.py`](lesson8_rl.py), which trains a continuous-control **Proximal Policy Optimization (PPO)** agent to balance an inverted pendulum in MuJoCo using **Gymnasium** and **Stable-Baselines3**.
 
 ```bash
@@ -140,9 +144,5 @@ When `verbose=1` is set, Stable-Baselines3 logs rollout metrics after each updat
 - **Hyperparameter sensitivity:** Evaluate higher learning rates (e.g., `1e-2`) or tighter/looser `clip_range` values to observe policy stability trade-offs.
 
 ---
-
-## Preview
-
-*Pending: rendering `models/my_balanced_stick.zip` to `media/lesson8_rl.gif` requires `gymnasium` and `stable-baselines3` in the local Python environment.*
 
 Subsequent sections covering `lesson9_reacher.py` and the custom 6-DOF UR5e environment (`ur5_env.py`) will be documented separately.
