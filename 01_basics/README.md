@@ -51,6 +51,10 @@ A red sphere of radius `0.1 m` starts at `(0, 0, 1)` above a static ground plane
 
 ## Lesson 2: `lesson2_pendulum.py` — Double Pendulum & Hinge Joints
 
+<p align="center">
+  <img src="../media/lesson2_pendulum.gif" alt="Lesson 2: Double pendulum swinging chaotically in MuJoCo" width="480" />
+</p>
+
 ### What Happens
 Two `1 m` capsule links are connected in a kinematic chain by hinge joints rotating around the **Y-axis**. An initial angular velocity of `5 rad/s` is injected into the top joint, producing swinging, chaotic motion.
 
@@ -69,6 +73,10 @@ Two `1 m` capsule links are connected in a kinematic chain by hinge joints rotat
 ---
 
 ## Lesson 3: `lesson3_motor.py` — Actuators & Open-Loop Torque Control
+
+<p align="center">
+  <img src="../media/lesson3_motor.gif" alt="Lesson 3: Sinusoidal motor torque driving the double pendulum shoulder" width="480" />
+</p>
 
 ### What Happens
 A motor actuator is attached to the named `shoulder` joint and driven with a sinusoidal control signal. The lower (green) arm has **no motor** — it swings purely due to coupling forces and gravity (an **underactuated** system, just like the Acrobot).
@@ -91,6 +99,10 @@ A motor actuator is attached to the named `shoulder` joint and driven with a sin
 
 ## Lesson 4: `lesson4_sensors.py` — Constant Torque & State Readout
 
+<p align="center">
+  <img src="../media/lesson4_sensors.gif" alt="Lesson 4: Constant 40 Nm shoulder torque on the double pendulum" width="480" />
+</p>
+
 ### What Happens
 Applies a constant torque to the shoulder joint (`ctrl = 0.2`, `gear = 200` → **`40 Nm`**) and periodically prints simulation time, shoulder angle (`qpos[0]`), and angular velocity (`qvel[0]`).
 
@@ -110,6 +122,10 @@ Applies a constant torque to the shoulder joint (`ctrl = 0.2`, `gear = 200` → 
 ---
 
 ## Lesson 5: `lesson5_friction.py` — Free Joint & Sliding Friction
+
+<p align="center">
+  <img src="../media/lesson5_friction.gif" alt="Lesson 5: Blue cube decelerating under sliding friction in MuJoCo" width="480" />
+</p>
 
 ### What Happens
 A blue cube rests on a floor plane with explicit friction coefficients and receives an initial horizontal push of `5 m/s` along the X-axis. Sliding friction gradually decelerates it to a stop.
