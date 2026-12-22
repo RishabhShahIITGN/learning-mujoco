@@ -24,6 +24,8 @@ site_id = model.site("attachment_site").id
 jacp = np.zeros((3, model.nv)) # 3D Position Jacobian
 jacr = np.zeros((3, model.nv)) # 3D Rotation Jacobian
 
+step_count = 0
+
 with mujoco.viewer.launch_passive(model, data) as viewer:
     start_time = time.time()
     
@@ -61,5 +63,10 @@ with mujoco.viewer.launch_passive(model, data) as viewer:
 
         mujoco.mj_step(model, data)
         viewer.sync()
-        print(error)
+
+        if step_count % 50 == 0:
+            err_mm = np.linalg.norm(error) * 1000
+            print(f"[math IK] err={err_mm:6.2f} mm | vec={np.round(error, 4)}")
+        step_count += 1
+
         time.sleep(0.005)
