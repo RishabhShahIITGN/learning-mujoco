@@ -1,118 +1,176 @@
-# `03_rl` — Reinforcement Learning with PPO
+# `03_rl` — Lesson 8: Reinforcement Learning Explained from Scratch
 
-This folder moves from classical control (`02_control_ik/`) to **Deep Reinforcement Learning** using **Gymnasium** and **Stable-Baselines3 (PPO)** — starting with built-in MuJoCo benchmarks and culminating in a **custom 6-DOF UR5e reaching environment**.
-
-Run any script from the repository root:
+This guide explains **[lesson8_rl.py](lesson8_rl.py)** step by step — designed so that even if you have **little or no background in Reinforcement Learning (RL)**, you can understand exactly what happens when the code runs.
 
 ```bash
-python 03_rl/lesson8_rl.py              # Train & watch InvertedPendulum-v5
-python 03_rl/lesson9_reacher.py         # Train headless Reacher-v4, test Reacher-v5
-python 03_rl/lesson10_test.py           # Evaluate saved models/ur5_reach_model.zip
-python 03_rl/lesson10_train.py          # Retrain UR5e PPO policy (100k steps)
-python 03_rl/lesson10_record_video.py   # Record 300-frame rollout to media/ur5_victory.mp4
+python 03_rl/lesson8_rl.py
 ```
 
 ---
 
-## Core Mental Model (The RL Loop)
+## 1. What Is Reinforcement Learning (in Plain English)?
 
-Every RL script in this folder runs the same feedback loop:
+Imagine teaching someone to **balance a broomstick upright on their hand** without ever telling them physics equations.
+
+- You don't give them a manual saying *"if the stick tilts 5° right, push 2.3 N right."*
+- Instead, you let them **try**:
+  - Every split second they stay upright, they get **`+1` point**.
+  - The moment the stick falls over, the round ends (`reset`).
+- At first, they wiggle randomly and drop the stick immediately.
+- Over thousands of attempts, their brain notices patterns (*"oh, when it leans left, moving left catches it!"*) and gets better until it can balance the stick indefinitely.
+
+**That is Reinforcement Learning.**
+
+| RL Term | Broomstick Analogy | In `lesson8_rl.py` |
+| :--- | :--- | :--- |
+| **Environment** | The stick, cart, gravity, and physics | `InvertedPendulum-v5` (MuJoCo sim inside Gymnasium) |
+| **Agent** | The person balancing the stick | The `PPO` model |
+| **Policy ("Brain")** | The person's reflexes/strategy | `MlpPolicy` (a small neural network) |
+| **Observation (`obs`)** | What your eyes see right now | 4 numbers describing the cart & pole |
+| **Action (`action`)** | How hard you push the cart | 1 number: horizontal force on the cart (`-3` to `+3`) |
+| **Reward (`reward`)** | Points scored | `+1` for every step the pole stays upright |
+| **Episode** | One try, from start until it falls | Ends when pole falls (`terminated`) or hits 1000 steps (`truncated`) |
+
+---
+
+## 2. The RL Loop (What Happens Every Step)
+
+Every single moment inside `model.learn(...)` and the final `while True:` loop follows the same 4-step cycle:
 
 ```text
-Agent (PPO Policy) ──action──▶ Environment (MuJoCo)
-        ▲                              │
-        └──── obs, reward, done ───────┘
+          1. obs (4 numbers: cart pos, pole angle, cart vel, pole vel)
+    ┌──────────────────────────────────────────────────────────┐
+    ▼                                                          │
+┌──────────┐                                          ┌─────────────────┐
+│  Agent   │                                          │   Environment   │
+│  (PPO)   │ ── 2. action (1 number: push force) ──▶  │ InvertedPendulum│
+└──────────┘                                          └─────────────────┘
+    ▲                                                          │
+    └──── 3. reward (+1) & done (fell over? yes/no) ───────────┘
+                        4. update brain
 ```
 
-| Concept | What it is |
-| :--- | :--- |
-| **Observation (`obs`)** | Numbers the agent sees to decide what to do (e.g., joint angles, velocities, relative distance to target). |
-| **Action (`action`)** | Continuous commands output by the neural network (e.g., torque or joint target deltas). |
-| **Reward (`reward`)** | Scalar feedback signal telling the agent how well it is doing. RL maximizes cumulative reward. |
-| **Policy (`MlpPolicy`)** | A standard multi-layer perceptron neural network mapping `obs → action`. |
-| **PPO** | Proximal Policy Optimization — a stable, widely used on-policy RL algorithm for continuous control. |
-| **`terminated` vs. `truncated`** | **`terminated`**: task succeeded/failed (e.g., target hit). **`truncated`**: episode ran out of time (`max_steps`). |
+### What Are the 4 Observation Numbers (`obs`)?
+In `InvertedPendulum-v5`, the agent does **not** look at pixels — it receives 4 clean numbers directly from MuJoCo:
+
+1. **Cart position** (`x` in meters) — where the cart is on the track.
+2. **Pole angle** (`θ` in radians) — `0` means straight up; positive/negative means tilting left/right.
+3. **Cart velocity** (`ẋ` in m/s) — how fast the cart is moving.
+4. **Pole angular velocity** (`θ̇` in rad/s) — how fast the pole is tipping over.
+
+### What Is the 1 Action Number (`action`)?
+- A single continuous force applied to the cart, roughly in **`[-3, +3]`**:
+  - **Positive** pushes the cart right.
+  - **Negative** pushes the cart left.
+  - **Zero** applies no push.
 
 ---
 
-## Lesson 8: `lesson8_rl.py` — RL "Hello World" (`InvertedPendulum-v5`)
+## 3. What Are `MlpPolicy` and `PPO`?
 
-### What Happens
-Trains a PPO agent (`MlpPolicy`) for **`50,000` timesteps** to keep a pole balanced upright on a moving cart, saves the policy to `models/my_balanced_stick.zip`, and loops forever demonstrating the trained policy deterministically.
-
-### Key Concepts
-- **Built-in Gymnasium MuJoCo env**: `gym.make("InvertedPendulum-v5", render_mode="human")` handles physics, observations, and rewards automatically.
-- **Stochastic training vs. deterministic testing**: During `model.learn(...)`, PPO explores by sampling actions with noise. During evaluation, `model.predict(obs, deterministic=True)` picks the best mean action with no noise.
-- **Why rendering slows training**: Passing `render_mode="human"` during training lets you watch learning live, but it is far slower than headless training (addressed in Lesson 9).
-
----
-
-## Lesson 9: `lesson9_reacher.py` — Headless Training (`Reacher-v4` / `Reacher-v5`)
-
-### What Happens
-Trains a PPO agent on the 2-joint planar arm **headless** (`Reacher-v4`, no window) for **`200,000` timesteps**, saves to `models/my_reacher_robot.zip`, closes the training env, and reopens with `render_mode="human"` to watch the trained arm reach random targets.
-
-### Key Concepts
-- **Headless train → rendered test**: Separating training (`render_mode=None`) from visualization (`render_mode="human"`) gives a massive speedup while still letting you inspect the learned behavior.
-- **Minor cleanup notes**:
-  - The script comment says `"we will do 20k"`, while the code actually trains for **`200000`** steps.
-  - It trains on `Reacher-v4` and evaluates on `Reacher-v5` — unifying both to `Reacher-v5` ensures exact env consistency.
-
----
-
-## Lesson 10: Custom 6-DOF UR5e Reaching Environment
-
-### `ur5_env.py` — The Custom `gym.Env` Wrapper
-Bridges `assets/universal_robots_ur5e/lesson10_ur5_rl.xml` with Stable-Baselines3. The target is a solid green collision-free mocap sphere (`size="0.15"`, `rgba="0 1 0 1"`, `contype="0" conaffinity="0"`).
-
-| Property | Value | Notes |
-| :--- | :--- | :--- |
-| **Action space** | `Box(-1.0, 1.0, shape=(6,))` | Incremental joint target delta: `ctrl = clip(ctrl + action * 0.1, -3.14, 3.14)` |
-| **Observation space** | `Box(-inf, inf, shape=(15,))` | `[qpos (6), qvel (6), dist_vec (3)]` where `dist_vec = target_pos - hand_pos` |
-| **Control rate** | `50 Hz` | `10` MuJoCo sub-steps per RL step (`10 × 0.002 s = 0.02 s`) |
-| **Target sampling box** | `x ∈ [0.3, 0.7]`, `y ∈ [-0.3, 0.3]`, `z ∈ [0.2, 0.6]` | Uniformly sampled in meters each `reset()` |
-| **Reset joint pose** | `[-1.57, -1.57, 1.57, -1.57, -1.57, 0]` | Fixed starting pose (`qvel = 0`) |
-| **Reward** | `-distance` (+`100.0` bonus if `distance < 0.05 m`) | Dense shaping + sparse success bonus |
-| **Episode end** | `distance < 0.05 m` (`terminated`) or `500` steps (`truncated`) | Max episode duration = `10.0 s` sim time |
-
-### Why Relative Coordinates (`dist_vec`) Matter
-Instead of feeding raw `target_pos` (`[x, y, z]`) to the neural network, `_get_obs()` computes:
+In `lesson8_rl.py`:
 
 ```python
-dist_vec = target_pos - hand_pos
-return np.concatenate([qpos, qvel, dist_vec]).astype(np.float32)
+model = PPO("MlpPolicy", env, verbose=1)
 ```
 
-Giving the agent the **error vector directly** makes learning dramatically faster — the network doesn't have to memorize forward kinematics from scratch just to figure out which direction the target is!
+### What is `MlpPolicy`?
+**MLP** stands for *Multi-Layer Perceptron* — the simplest kind of neural network. It just multiplies the 4 input numbers (`obs`) through hidden layers of weights and outputs the push force (`action`).
 
-### `lesson10_train.py`, `lesson10_test.py`, `lesson10_record_video.py`
-- **`lesson10_train.py`**: Instantiates `UR5ReachEnv(render_mode="human")`, runs `PPO("MlpPolicy", env).learn(total_timesteps=100000)`, and saves `models/ur5_reach_model.zip`.
-- **`lesson10_test.py`**: Loads `models/ur5_reach_model.zip` and runs an infinite deterministic evaluation loop in the interactive viewer.
-- **`lesson10_record_video.py`**: Runs `300` deterministic steps without a GUI window, renders frames with `mujoco.Renderer(env.model, height=480, width=640)`, and saves `media/ur5_victory.mp4` at `30 fps`.
+Inside Stable-Baselines3, `MlpPolicy` actually builds **two** small neural networks (an **Actor-Critic** architecture):
+1. **Actor (Policy network):** Takes `obs` → decides what `action` to take.
+2. **Critic (Value network):** Takes `obs` → predicts how much total future reward this state will earn (*"is this situation looking good or about to fall?"*).
+
+### What is `PPO` (Proximal Policy Optimization)?
+Think of updating the neural network like tuning a recipe:
+- If you change the weights **too drastically** after one lucky/unlucky batch of tries, you can wreck everything the agent already learned.
+- **PPO** prevents that by **clipping** each update (`clip_range = 0.2`) so the new strategy never jumps too far from the old strategy in a single update.
+- That makes PPO **stable, reliable, and forgiving** — which is why it's the most popular starter RL algorithm for robotics.
+
+### Actual Settings Saved in `models/my_balanced_stick.zip`
+These are the exact PPO settings from the trained model in this repo:
+
+| Parameter | Value | Plain-English Meaning |
+| :--- | :---: | :--- |
+| **`learning_rate`** | `0.0003` | How big each neural network weight tweak is. |
+| **`n_steps`** | `2048` | Steps collected before each brain update (one "rollout"). |
+| **`batch_size`** | `64` | Mini-batch size used during gradient updates. |
+| **`n_epochs`** | `10` | How many times PPO reuses each `2048`-step rollout to learn. |
+| **`gamma`** | `0.99` | How much future rewards matter compared to immediate rewards. |
+| **`gae_lambda`** | `0.95` | Smoothing factor for estimating whether an action was better than expected. |
+| **`clip_range`** | `0.2` | Safety cap preventing overly aggressive policy updates. |
+| **`num_timesteps`** | `51,200` | Actual steps trained (`25 × 2048 = 51,200`, the first rollout multiple ≥ `50,000`). |
 
 ---
 
-## Known Limitations & High-Value Upgrades
+## 4. Line-by-Line Walkthrough of `lesson8_rl.py`
 
-Reading `ur5_env.py` closely reveals several concrete improvements worth making as a next step:
+### Step 1 — Create the environment
+```python
+env = gym.make("InvertedPendulum-v5", render_mode="human")
+```
+- Creates the cart-pole MuJoCo simulation wrapped in Gymnasium's standard API.
+- `render_mode="human"` opens a live viewer window so you can watch it fail at first and gradually improve. *(Tip: removing `render_mode="human"` makes training much faster!)*
 
-1. **`ctrl` is not reset in `reset()`**: `reset()` sets `self.data.qpos[:] = reset_pose` and `qvel[:] = 0`, but leaves `self.data.ctrl[:]` holding the previous episode's last command. Adding `self.data.ctrl[:] = reset_pose` prevents a jump on step 1.
-2. **Non-reproducible RNG**: `reset()` calls `np.random.uniform(...)` instead of Gymnasium's `self.np_random.uniform(...)`, so passing `seed=` does not give deterministic target placement.
-3. **Rendering during training**: `lesson10_train.py` uses `render_mode="human"`, which slows down 100k-step training significantly compared to `render_mode=None`.
-4. **No `check_env()` / evaluation metrics**: Running `stable_baselines3.common.env_checker.check_env(UR5ReachEnv())` catches subtle Gymnasium API issues, and logging success rate over 100 episodes gives an objective metric (instead of just watching one rollout).
-5. **No action smoothness penalty**: Adding a small penalty like `-0.01 * np.sum(action**2)` discourages jittery motions.
-6. **Print spam inside `step()`**: Printing `"TARGET HIT! +100 Points"` inside the environment slows/clutters training logs; prefer putting `"is_success": True` in the returned `info` dict.
-7. **`render_mode="rgb_array"`**: `lesson10_record_video.py` passes `render_mode="rgb_array"`, though `UR5ReachEnv` doesn't implement `render()` — it works because the recording script creates its own `mujoco.Renderer` directly.
+### Step 2 — Create the PPO agent
+```python
+model = PPO("MlpPolicy", env, verbose=1)
+```
+- Initializes the Actor and Critic neural networks with **random weights** (it knows nothing yet).
+- `verbose=1` prints training progress tables in the terminal (like `ep_rew_mean`, the average score per episode).
+
+### Step 3 — Train the agent
+```python
+model.learn(total_timesteps=50000)
+```
+- Repeats this cycle until at least `50,000` steps are collected (`51,200` actual):
+  1. Collect `2,048` steps of experience using the current policy (with **random exploration noise** so it tries new moves).
+  2. Ask the Critic: *"Which actions led to staying upright longer than expected?"*
+  3. Update the Actor and Critic networks for `10` epochs (`batch_size=64`) using PPO's clipped objective.
+- As training progresses, `ep_rew_mean` climbs from ~`5–20` (falls immediately) toward **`1000`** (stays upright for the full episode limit!).
+
+### Step 4 — Save the trained brain
+```python
+model.save(str(MODELS_DIR / "my_balanced_stick"))
+```
+- Saves the trained neural network weights, optimizer state, and settings into `models/my_balanced_stick.zip` so you don't have to retrain from scratch next time.
+
+### Step 5 — Test the trained agent
+```python
+obs, info = env.reset()
+while True:
+    action, _states = model.predict(obs, deterministic=True)
+    obs, rewards, dones, truncated, info = env.step(action)
+    if dones or truncated:
+        obs, info = env.reset()
+```
+- Notice **`deterministic=True`**!
+  - During **training**, the agent adds randomness to *explore* and discover better strategies.
+  - During **testing**, we turn off randomness so it always picks its **single best learned action**.
+- When `dones` (pole fell over) or `truncated` (reached `1000` steps without falling!) is `True`, `env.reset()` puts the cart and pole back at the start for another round.
 
 ---
 
-## RL vs. Inverse Kinematics (`02_control_ik/`)
+## 5. How to Tell If Training Worked
 
-| Aspect | Inverse Kinematics (`lesson7_dls_ik.py`) | Reinforcement Learning (`lesson10`) |
-| :--- | :--- | :--- |
-| **How it solves reaching** | Explicit Jacobian math ($J^T (JJ^T + \lambda^2 I)^{-1} e$) | Learned neural network policy via PPO |
-| **Training time** | **None** (works immediately) | `100k` steps of trial and error |
-| **Accuracy on pure reaching** | Sub-millimeter (`~0.74 mm` headless) | Approximate (`< 50 mm` hit threshold) |
-| **Where it shines** | Known geometry, precise pose tracking | Complex contacts, vision-in-the-loop, rewards without closed-form math |
+When running `lesson8_rl.py`, watch **`ep_rew_mean`** in the terminal log:
+- **`~10–30`**: Still guessing randomly, falling almost immediately.
+- **`~100–400`**: Learning to catch the pole briefly, then losing balance.
+- **`~800–1000`**: Balanced! It keeps the pole upright for nearly the entire episode.
 
-Next, move on to **`04_vision/`** to attach an `eye_in_hand` camera to the UR5e and detect the green target with OpenCV.
+---
+
+## 6. Try It Yourself (Great Learning Experiments)
+
+1. **Train faster without rendering:** Change `render_mode="human"` to `render_mode=None` during training, then reopen with `render_mode="human"` for the test loop (that's the exact trick used in `lesson9_reacher.py`).
+2. **See the difference between random and deterministic:** Change `deterministic=True` to `deterministic=False` in the test loop and watch the stick wobble slightly.
+3. **Break it on purpose:** Reduce `total_timesteps=50000` to `2000` and compare how poorly it balances.
+4. **Watch the math fail gracefully:** Look at `clip_range` or `learning_rate` in PPO (`learning_rate=0.01` often makes training unstable!).
+
+---
+
+## Simulation Preview
+
+*(Placeholder — `gymnasium` and `stable-baselines3` are not yet installed in the local Python environment to render `models/my_balanced_stick.zip` into `media/lesson8_rl.gif`.)*
+
+Once you're ready, we'll expand this README to cover `lesson9_reacher.py` and the custom 6-DOF UR5e environment in `ur5_env.py`.
