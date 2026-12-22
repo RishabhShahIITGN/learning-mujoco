@@ -1,4 +1,4 @@
-# `03_rl` — Reinforcement Learning with PPO (In-Depth Guide)
+# `03_rl` — Reinforcement Learning with PPO
 
 This folder moves from classical control (`02_control_ik/`) to **Deep Reinforcement Learning** using **Gymnasium** and **Stable-Baselines3 (PPO)** — starting with built-in MuJoCo benchmarks and culminating in a **custom 6-DOF UR5e reaching environment**.
 

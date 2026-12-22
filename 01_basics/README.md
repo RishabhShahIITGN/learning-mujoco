@@ -28,6 +28,10 @@ python 01_basics/lesson5_friction.py
 
 ## Lesson 1: `lesson1_basics.py` — Falling Sphere & Simulation Loop
 
+<p align="center">
+  <img src="../media/lesson1_basics.gif" alt="Lesson 1: Red sphere falling onto the ground plane in MuJoCo" width="480" />
+</p>
+
 ### What Happens
 A red sphere of radius `0.1 m` starts at `(0, 0, 1)` above a static ground plane and falls under default gravity (`0, 0, -9.81 m/s²`), colliding with the floor.
 
