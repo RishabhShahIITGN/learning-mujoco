@@ -1,4 +1,4 @@
-# `02_control_ik` — UR5e Control & Inverse Kinematics (In-Depth Guide)
+# `02_control_ik` — UR5e Control & Inverse Kinematics
 
 This folder transitions from toy inline XMLs to a real **6-DOF industrial manipulator** (Universal Robots UR5e from MuJoCo Menagerie) and builds up to **real-time Inverse Kinematics (IK)** — first using MuJoCo's built-in constraint solver, and then from scratch with the **Jacobian pseudo-inverse**.
 
