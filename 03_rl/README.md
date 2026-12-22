@@ -2,6 +2,8 @@
 
 <p align="center">
   <img src="../media/lesson8_rl.gif" alt="Trained PPO agent balancing InvertedPendulum-v5 in MuJoCo" width="420" />
+  <br />
+  <em>Deterministic rollout of the trained PPO policy (<code>models/my_balanced_stick.zip</code>) on <code>InvertedPendulum-v5</code>. Using only the 4-element state vector, the policy applies continuous horizontal forces to keep the pole upright across the entire clip (reward: <strong>120 / 120</strong>, 0 falls).</em>
 </p>
 
 Technical walkthrough of [`lesson8_rl.py`](lesson8_rl.py), which trains a continuous-control **Proximal Policy Optimization (PPO)** agent to balance an inverted pendulum in MuJoCo using **Gymnasium** and **Stable-Baselines3**.
