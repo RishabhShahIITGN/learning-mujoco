@@ -1,4 +1,4 @@
-# `01_basics` — MuJoCo Fundamentals (In-Depth Guide)
+# `01_basics` — MuJoCo Fundamentals
 
 This folder covers the core building blocks of **MuJoCo**: defining models in MJCF (XML), compiling `MjModel` vs. `MjData`, stepping physics, joints & degrees of freedom, actuators, state readout, and contact friction.
 
