@@ -1,6 +1,6 @@
-# `03_rl` — Lesson 8: Reinforcement Learning Explained from Scratch
+# `03_rl` — Lesson 8: Reinforcement Learning with PPO (`InvertedPendulum-v5`)
 
-This guide explains **[lesson8_rl.py](lesson8_rl.py)** step by step — designed so that even if you have **little or no background in Reinforcement Learning (RL)**, you can understand exactly what happens when the code runs.
+Technical walkthrough of [`lesson8_rl.py`](lesson8_rl.py), which trains a continuous-control **Proximal Policy Optimization (PPO)** agent to balance an inverted pendulum in MuJoCo using **Gymnasium** and **Stable-Baselines3**.
 
 ```bash
 python 03_rl/lesson8_rl.py
@@ -8,169 +8,141 @@ python 03_rl/lesson8_rl.py
 
 ---
 
-## 1. What Is Reinforcement Learning (in Plain English)?
+## 1. Overview of Reinforcement Learning
 
-Imagine teaching someone to **balance a broomstick upright on their hand** without ever telling them physics equations.
+Reinforcement Learning (RL) frames control as a sequential decision-making loop. Rather than hand-coding a controller (e.g., PID or Jacobian IK), an agent interacts with an environment, observes states, takes actions, and optimizes a parameterized policy to maximize cumulative reward.
 
-- You don't give them a manual saying *"if the stick tilts 5° right, push 2.3 N right."*
-- Instead, you let them **try**:
-  - Every split second they stay upright, they get **`+1` point**.
-  - The moment the stick falls over, the round ends (`reset`).
-- At first, they wiggle randomly and drop the stick immediately.
-- Over thousands of attempts, their brain notices patterns (*"oh, when it leans left, moving left catches it!"*) and gets better until it can balance the stick indefinitely.
-
-**That is Reinforcement Learning.**
-
-| RL Term | Broomstick Analogy | In `lesson8_rl.py` |
+| Component | Definition | Role in `lesson8_rl.py` |
 | :--- | :--- | :--- |
-| **Environment** | The stick, cart, gravity, and physics | `InvertedPendulum-v5` (MuJoCo sim inside Gymnasium) |
-| **Agent** | The person balancing the stick | The `PPO` model |
-| **Policy ("Brain")** | The person's reflexes/strategy | `MlpPolicy` (a small neural network) |
-| **Observation (`obs`)** | What your eyes see right now | 4 numbers describing the cart & pole |
-| **Action (`action`)** | How hard you push the cart | 1 number: horizontal force on the cart (`-3` to `+3`) |
-| **Reward (`reward`)** | Points scored | `+1` for every step the pole stays upright |
-| **Episode** | One try, from start until it falls | Ends when pole falls (`terminated`) or hits 1000 steps (`truncated`) |
+| **Environment** | Simulated dynamics and reward interface | `InvertedPendulum-v5` (MuJoCo physics via Gymnasium) |
+| **Agent** | Decision-making algorithm | `PPO` (Stable-Baselines3) |
+| **Policy** | Mapping from observations to actions | `MlpPolicy` (Actor-Critic neural network) |
+| **Observation (`obs`)** | State vector provided to the agent | 4D continuous state (cart/pole position and velocity) |
+| **Action (`action`)** | Control command applied to the system | 1D continuous horizontal force on the cart (`[-3, 3]`) |
+| **Reward (`reward`)** | Scalar feedback signal per step | `+1` for each timestep the pole remains upright |
+| **Episode** | Single rollout until reset | Ends on pole failure (`terminated`) or 1,000 steps (`truncated`) |
 
 ---
 
-## 2. The RL Loop (What Happens Every Step)
+## 2. Environment Interaction Loop
 
-Every single moment inside `model.learn(...)` and the final `while True:` loop follows the same 4-step cycle:
+At every step during training and evaluation, the agent executes the standard Markov Decision Process (MDP) loop:
 
 ```text
-          1. obs (4 numbers: cart pos, pole angle, cart vel, pole vel)
-    ┌──────────────────────────────────────────────────────────┐
-    ▼                                                          │
-┌──────────┐                                          ┌─────────────────┐
-│  Agent   │                                          │   Environment   │
-│  (PPO)   │ ── 2. action (1 number: push force) ──▶  │ InvertedPendulum│
-└──────────┘                                          └─────────────────┘
-    ▲                                                          │
-    └──── 3. reward (+1) & done (fell over? yes/no) ───────────┘
-                        4. update brain
+          obs = [x, theta, x_dot, theta_dot]
+    ┌───────────────────────────────────────────┐
+    ▼                                           │
+┌──────────┐                          ┌───────────────────┐
+│  Policy  │ ── action = [force] ──▶  │ InvertedPendulum  │
+│  (PPO)   │                          │  (MuJoCo / Gym)   │
+└──────────┘                          └───────────────────┘
+    ▲                                           │
+    └──── reward (+1), terminated, truncated ───┘
 ```
 
-### What Are the 4 Observation Numbers (`obs`)?
-In `InvertedPendulum-v5`, the agent does **not** look at pixels — it receives 4 clean numbers directly from MuJoCo:
+### State Space (`obs`, 4 dimensions)
+1. **Cart position** `x` (m) — horizontal displacement along the track.
+2. **Pole angle** `θ` (rad) — angular deviation from vertical (`0` = upright).
+3. **Cart velocity** `ẋ` (m/s) — horizontal linear velocity.
+4. **Pole angular velocity** `θ̇` (rad/s) — rate of angular tilt.
 
-1. **Cart position** (`x` in meters) — where the cart is on the track.
-2. **Pole angle** (`θ` in radians) — `0` means straight up; positive/negative means tilting left/right.
-3. **Cart velocity** (`ẋ` in m/s) — how fast the cart is moving.
-4. **Pole angular velocity** (`θ̇` in rad/s) — how fast the pole is tipping over.
-
-### What Is the 1 Action Number (`action`)?
-- A single continuous force applied to the cart, roughly in **`[-3, +3]`**:
-  - **Positive** pushes the cart right.
-  - **Negative** pushes the cart left.
-  - **Zero** applies no push.
+### Action Space (`action`, 1 dimension)
+- Continuous force applied to the cart in **`[-3.0, +3.0]`** (positive pushes right, negative pushes left).
 
 ---
 
-## 3. What Are `MlpPolicy` and `PPO`?
-
-In `lesson8_rl.py`:
+## 3. Policy Architecture and Algorithm
 
 ```python
 model = PPO("MlpPolicy", env, verbose=1)
 ```
 
-### What is `MlpPolicy`?
-**MLP** stands for *Multi-Layer Perceptron* — the simplest kind of neural network. It just multiplies the 4 input numbers (`obs`) through hidden layers of weights and outputs the push force (`action`).
+### Actor-Critic Policy (`MlpPolicy`)
+`MlpPolicy` instantiates two multi-layer perceptron (MLP) networks under an **Actor-Critic** architecture:
+- **Actor (Policy Network):** Maps the observation vector `obs` to a probability distribution over actions (mean and standard deviation).
+- **Critic (Value Network):** Estimates the expected discounted return $V(s)$ from the current state, providing a baseline to evaluate whether an action performed better or worse than expected.
 
-Inside Stable-Baselines3, `MlpPolicy` actually builds **two** small neural networks (an **Actor-Critic** architecture):
-1. **Actor (Policy network):** Takes `obs` → decides what `action` to take.
-2. **Critic (Value network):** Takes `obs` → predicts how much total future reward this state will earn (*"is this situation looking good or about to fall?"*).
+### Proximal Policy Optimization (PPO)
+PPO is an on-policy policy-gradient method designed for stable continuous control. Standard policy-gradient updates can degrade performance if a single batch shifts the policy too far. PPO constrains each update by **clipping** the probability ratio between the updated and previous policy within $[1 - \epsilon, 1 + \epsilon]$ (`clip_range = 0.2`), enabling multiple optimization passes over each rollout safely.
 
-### What is `PPO` (Proximal Policy Optimization)?
-Think of updating the neural network like tuning a recipe:
-- If you change the weights **too drastically** after one lucky/unlucky batch of tries, you can wreck everything the agent already learned.
-- **PPO** prevents that by **clipping** each update (`clip_range = 0.2`) so the new strategy never jumps too far from the old strategy in a single update.
-- That makes PPO **stable, reliable, and forgiving** — which is why it's the most popular starter RL algorithm for robotics.
+### Saved Model Configuration (`models/my_balanced_stick.zip`)
+The trained checkpoint committed in this repository uses the following configuration:
 
-### Actual Settings Saved in `models/my_balanced_stick.zip`
-These are the exact PPO settings from the trained model in this repo:
-
-| Parameter | Value | Plain-English Meaning |
+| Parameter | Value | Description |
 | :--- | :---: | :--- |
-| **`learning_rate`** | `0.0003` | How big each neural network weight tweak is. |
-| **`n_steps`** | `2048` | Steps collected before each brain update (one "rollout"). |
-| **`batch_size`** | `64` | Mini-batch size used during gradient updates. |
-| **`n_epochs`** | `10` | How many times PPO reuses each `2048`-step rollout to learn. |
-| **`gamma`** | `0.99` | How much future rewards matter compared to immediate rewards. |
-| **`gae_lambda`** | `0.95` | Smoothing factor for estimating whether an action was better than expected. |
-| **`clip_range`** | `0.2` | Safety cap preventing overly aggressive policy updates. |
-| **`num_timesteps`** | `51,200` | Actual steps trained (`25 × 2048 = 51,200`, the first rollout multiple ≥ `50,000`). |
+| **`learning_rate`** | `3e-4` | Adam optimizer step size |
+| **`n_steps`** | `2048` | Environment transitions collected per rollout |
+| **`batch_size`** | `64` | Mini-batch size per gradient update |
+| **`n_epochs`** | `10` | Optimization passes per rollout buffer |
+| **`gamma`** | `0.99` | Discount factor for future rewards |
+| **`gae_lambda`** | `0.95` | Generalized Advantage Estimation (GAE) smoothing factor |
+| **`clip_range`** | `0.2` | PPO surrogate objective clipping threshold ($\epsilon$) |
+| **`num_timesteps`** | `51,200` | Total training steps (`25 × 2048`, rounded up from `50,000`) |
 
 ---
 
-## 4. Line-by-Line Walkthrough of `lesson8_rl.py`
+## 4. Code Walkthrough
 
-### Step 1 — Create the environment
-```python
-env = gym.make("InvertedPendulum-v5", render_mode="human")
-```
-- Creates the cart-pole MuJoCo simulation wrapped in Gymnasium's standard API.
-- `render_mode="human"` opens a live viewer window so you can watch it fail at first and gradually improve. *(Tip: removing `render_mode="human"` makes training much faster!)*
+1. **Environment Initialization**
+   ```python
+   env = gym.make("InvertedPendulum-v5", render_mode="human")
+   ```
+   Instantiates the MuJoCo cart-pole task with interactive rendering enabled. Removing `render_mode="human"` enables headless training for significantly higher throughput.
 
-### Step 2 — Create the PPO agent
-```python
-model = PPO("MlpPolicy", env, verbose=1)
-```
-- Initializes the Actor and Critic neural networks with **random weights** (it knows nothing yet).
-- `verbose=1` prints training progress tables in the terminal (like `ep_rew_mean`, the average score per episode).
+2. **Agent Initialization**
+   ```python
+   model = PPO("MlpPolicy", env, verbose=1)
+   ```
+   Constructs the Actor and Critic networks with random weights and enables periodic console logging (`verbose=1`).
 
-### Step 3 — Train the agent
-```python
-model.learn(total_timesteps=50000)
-```
-- Repeats this cycle until at least `50,000` steps are collected (`51,200` actual):
-  1. Collect `2,048` steps of experience using the current policy (with **random exploration noise** so it tries new moves).
-  2. Ask the Critic: *"Which actions led to staying upright longer than expected?"*
-  3. Update the Actor and Critic networks for `10` epochs (`batch_size=64`) using PPO's clipped objective.
-- As training progresses, `ep_rew_mean` climbs from ~`5–20` (falls immediately) toward **`1000`** (stays upright for the full episode limit!).
+3. **Training**
+   ```python
+   model.learn(total_timesteps=50000)
+   ```
+   Alternates between collecting `n_steps = 2048` transitions using the stochastic policy (for exploration) and updating both networks over `10` epochs. Because PPO completes full rollouts, training finishes at `51,200` timesteps.
 
-### Step 4 — Save the trained brain
-```python
-model.save(str(MODELS_DIR / "my_balanced_stick"))
-```
-- Saves the trained neural network weights, optimizer state, and settings into `models/my_balanced_stick.zip` so you don't have to retrain from scratch next time.
+4. **Checkpointing**
+   ```python
+   model.save(str(MODELS_DIR / "my_balanced_stick"))
+   ```
+   Serializes network weights, optimizer state, and hyperparameters to `models/my_balanced_stick.zip`.
 
-### Step 5 — Test the trained agent
-```python
-obs, info = env.reset()
-while True:
-    action, _states = model.predict(obs, deterministic=True)
-    obs, rewards, dones, truncated, info = env.step(action)
-    if dones or truncated:
-        obs, info = env.reset()
-```
-- Notice **`deterministic=True`**!
-  - During **training**, the agent adds randomness to *explore* and discover better strategies.
-  - During **testing**, we turn off randomness so it always picks its **single best learned action**.
-- When `dones` (pole fell over) or `truncated` (reached `1000` steps without falling!) is `True`, `env.reset()` puts the cart and pole back at the start for another round.
+5. **Deterministic Evaluation**
+   ```python
+   obs, info = env.reset()
+   while True:
+       action, _states = model.predict(obs, deterministic=True)
+       obs, rewards, dones, truncated, info = env.step(action)
+       if dones or truncated:
+           obs, info = env.reset()
+   ```
+   During evaluation, `deterministic=True` disables exploration noise and selects the mean action of the learned policy. On termination (pole fall) or truncation (`1,000` steps elapsed), the environment resets to begin the next episode.
 
 ---
 
-## 5. How to Tell If Training Worked
+## 5. Monitoring Training Progress
 
-When running `lesson8_rl.py`, watch **`ep_rew_mean`** in the terminal log:
-- **`~10–30`**: Still guessing randomly, falling almost immediately.
-- **`~100–400`**: Learning to catch the pole briefly, then losing balance.
-- **`~800–1000`**: Balanced! It keeps the pole upright for nearly the entire episode.
+When `verbose=1` is set, Stable-Baselines3 logs rollout metrics after each update. The primary indicator of task performance is **`ep_rew_mean`** (mean undiscounted episode return):
 
----
-
-## 6. Try It Yourself (Great Learning Experiments)
-
-1. **Train faster without rendering:** Change `render_mode="human"` to `render_mode=None` during training, then reopen with `render_mode="human"` for the test loop (that's the exact trick used in `lesson9_reacher.py`).
-2. **See the difference between random and deterministic:** Change `deterministic=True` to `deterministic=False` in the test loop and watch the stick wobble slightly.
-3. **Break it on purpose:** Reduce `total_timesteps=50000` to `2000` and compare how poorly it balances.
-4. **Watch the math fail gracefully:** Look at `clip_range` or `learning_rate` in PPO (`learning_rate=0.01` often makes training unstable!).
+| `ep_rew_mean` | Interpretation |
+| :--- | :--- |
+| **`10 – 30`** | Untrained policy; pole falls shortly after reset |
+| **`100 – 400`** | Partial stabilization; policy recovers briefly before failing |
+| **`800 – 1000`** | Converged policy; pole balanced across nearly the full episode horizon (`1,000` steps) |
 
 ---
 
-## Simulation Preview
+## 6. Suggested Experiments
 
-*(Placeholder — `gymnasium` and `stable-baselines3` are not yet installed in the local Python environment to render `models/my_balanced_stick.zip` into `media/lesson8_rl.gif`.)*
+- **Headless training:** Train with `render_mode=None`, save the checkpoint, and re-instantiate with `render_mode="human"` for evaluation (demonstrated in `lesson9_reacher.py`).
+- **Stochastic vs. deterministic evaluation:** Set `deterministic=False` during testing to observe the effect of action sampling variance on stability.
+- **Sample efficiency:** Compare `total_timesteps=2000` against `50000` to observe convergence progression.
+- **Hyperparameter sensitivity:** Evaluate higher learning rates (e.g., `1e-2`) or tighter/looser `clip_range` values to observe policy stability trade-offs.
 
-Once you're ready, we'll expand this README to cover `lesson9_reacher.py` and the custom 6-DOF UR5e environment in `ur5_env.py`.
+---
+
+## Preview
+
+*Pending: rendering `models/my_balanced_stick.zip` to `media/lesson8_rl.gif` requires `gymnasium` and `stable-baselines3` in the local Python environment.*
+
+Subsequent sections covering `lesson9_reacher.py` and the custom 6-DOF UR5e environment (`ur5_env.py`) will be documented separately.
