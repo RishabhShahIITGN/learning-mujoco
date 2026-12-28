@@ -16,7 +16,7 @@ env.reset()
 
 print("DEBUG MODE: Teleporting ball to face...")
 
-# 2. Force Robot Pose (Looking forward/outward)
+# 2. Force Robot Pose (horizontal eye-in-hand camera, slight downward view via shoulder/elbow)
 # [Base, Shoulder, Elbow, Wrist1, Wrist2, Wrist3]
 pose = np.array([0, -1.57, 1.57, -1.57, -1.57, 0], dtype=np.float32)
 env.data.qpos[:] = pose
@@ -27,9 +27,9 @@ cam_id = mujoco.mj_name2id(env.model, mujoco.mjtObj.mjOBJ_CAMERA, "eye_in_hand")
 cam_pos = env.data.cam_xpos[cam_id]
 cam_forward = -env.data.cam_xmat[cam_id].reshape(3, 3)[:, 2]
 target_id = env.model.body("target").mocapid[0]
-env.data.mocap_pos[target_id] = cam_pos + 0.35 * cam_forward
+env.data.mocap_pos[target_id] = cam_pos + 0.30 * cam_forward
 
-# 4. Update Physics
+# 4. Update kinematics
 mujoco.mj_forward(env.model, env.data)
 
 # 5. Snap Picture
